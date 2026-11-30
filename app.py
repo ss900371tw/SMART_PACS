@@ -1,6 +1,23 @@
 import streamlit as st
 import streamlit.components.v1 as components
 import glob, os , sys, shutil, zipfile, io, requests, torch, pydicom, matplotlib, time, json, re, base64, zlib, cv2, gc, tempfile
+
+# ---------------------------------------------------------------------
+# ngrok Browser Warning Bypass & Custom Header Injection
+# ---------------------------------------------------------------------
+_orig_session_request = requests.Session.request
+
+def _patched_session_request(self, method, url, *args, **kwargs):
+    headers = dict(kwargs.get("headers") or {})
+    if "ngrok-skip-browser-warning" not in headers:
+        headers["ngrok-skip-browser-warning"] = "true"
+    if "User-Agent" not in headers:
+        headers["User-Agent"] = "SmartPACS"
+    kwargs["headers"] = headers
+    return _orig_session_request(self, method, url, *args, **kwargs)
+
+requests.Session.request = _patched_session_request
+
 os.environ["TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD"] = "1"
 os.environ["CUFILE_FORCE_COMPAT_MODE"] = "true"
 os.environ["CUFILE_ENV_PATH_JSON"] = "/dev/null"
@@ -1639,7 +1656,7 @@ st.markdown("""
 # Sidebar: PACS Server & Task/Model Connection Settings
 # ---------------------------------------------------------
 st.sidebar.markdown("### 🏥 ORTHANC PACS Settings")
-pacs_url = st.sidebar.text_input("Orthanc URL", value="http://localhost:8080")
+pacs_url = st.sidebar.text_input("Orthanc URL", value="http://localhost:8080").strip().rstrip("/")
 username = st.sidebar.text_input("Username", value="admin")
 password = st.sidebar.text_input("Password", value="admin", type="password")
 
@@ -1648,10 +1665,23 @@ auth = (username, password) if username and password else None
 # Check connection status
 connection_ok = False
 try:
-    resp = requests.get(f"{pacs_url}/system", auth=auth, timeout=3)
+    resp = requests.get(
+        f"{pacs_url}/system",
+        auth=auth,
+        headers={"ngrok-skip-browser-warning": "true"},
+        timeout=5
+    )
     if resp.status_code == 200:
-        connection_ok = True
-        st.sidebar.success("✅ Connected to Orthanc")
+        try:
+            sys_info = resp.json()
+            if isinstance(sys_info, dict) and ("Version" in sys_info or "ApiVersion" in sys_info):
+                connection_ok = True
+                ver = sys_info.get("Version", "")
+                st.sidebar.success(f"✅ Connected to Orthanc {f'(v{ver})' if ver else ''}")
+            else:
+                st.sidebar.error("❌ Non-Orthanc response (Possible proxy or warning page)")
+        except Exception:
+            st.sidebar.error("❌ Invalid JSON response (Received HTML from proxy/ngrok)")
     else:
         st.sidebar.error(f"❌ Authentication Failed ({resp.status_code})")
 except Exception as e:
