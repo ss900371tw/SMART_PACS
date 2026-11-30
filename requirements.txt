@@ -1,0 +1,30 @@
+streamlit>=1.35.0
+requests>=2.31.0
+numpy>=1.24.0,<2.0.0
+scipy>=1.10.0
+opencv-python-headless>=4.8.0
+Pillow>=10.0.0
+matplotlib>=3.7.0
+tqdm>=4.66.0
+PyYAML>=6.0
+
+# PyTorch & MONAI Ecosystem
+torch>=2.1.0
+torchvision>=0.16.0
+monai[all]>=1.3.0
+fire>=0.5.0
+
+# Medical Imaging & Pathology I/O
+pydicom>=2.4.0
+SimpleITK>=2.3.0
+nibabel>=5.1.0
+tifffile>=2023.7.10
+openslide-python>=1.3.1
+antspyx>=0.4.2
+pycocotools>=2.0.7
+
+# Vision-Language Model (MedGemma + LoRA)
+transformers>=4.48.0
+peft>=0.13.0
+accelerate>=0.34.0
+bitsandbytes>=0.44.0
